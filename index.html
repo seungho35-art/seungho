@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚽ FC Manager - 축구 클럽 통합 관리 & 영상 아카이브</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM & Babel CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Pretendard', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-t-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+
+            // Initial Mock Data or LocalStorage
+            const [players, setPlayers] = useState([
+                { id: 1, name: '김민수', number: 7, pos: 'FW', matches: 10, goals: 8, assists: 4, attendance: 90 },
+                { id: 2, name: '이지훈', number: 10, pos: 'MF', matches: 10, goals: 5, assists: 9, attendance: 100 },
+                { id: 3, name: '박성호', number: 4, pos: 'DF', matches: 9, goals: 1, assists: 2, attendance: 80 },
+                { id: 4, name: '정대현', number: 1, pos: 'GK', matches: 10, goals: 0, assists: 0, attendance: 90 },
+                { id: 5, name: '한동진', number: 9, pos: 'FW', matches: 8, goals: 6, assists: 1, attendance: 75 },
+            ]);
+
+            const [matches, setMatches] = useState([
+                { id: 1, date: '2026-07-20', opponent: 'FC 불꽃', result: '3:2 승', scorer: '김민수 (2), 이지훈 (1)', videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ', note: '접전 끝에 후반전 극장골 승리!' },
+                { id: 2, date: '2026-07-13', opponent: '신중동 FC', result: '1:1 무', scorer: '이지훈 (1)', videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ', note: '아쉬운 무승부, 수비 집중력 보완 필요' }
+            ]);
+
+            const [notices, setNotices] = useState([
+                { id: 1, title: '이번 주 일요일 정기 매치 안내', date: '2026-07-25', author: '감독', content: '장소: 한강 인조잔디구장 / 시간: 오전 10시 / 회비: 1만원' },
+                { id: 2, title: '7월 회비 납부 현황 공지', date: '2026-07-01', author: '총무', content: '모든 멤버분들 납부 감사드립니다!' }
+            ]);
+
+            // New state inputs
+            const [newPlayer, setNewPlayer] = useState({ name: '', number: '', pos: 'FW' });
+            const [newMatch, setNewMatch] = useState({ date: '', opponent: '', result: '', scorer: '', videoUrl: '', note: '' });
+            const [newNotice, setNewNotice] = useState({ title: '', content: '' });
+
+            // Add Player
+            const handleAddPlayer = (e) => {
+                e.preventDefault();
+                if (!newPlayer.name || !newPlayer.number) return;
+                setPlayers([...players, {
+                    id: Date.now(),
+                    name: newPlayer.name,
+                    number: Number(newPlayer.number),
+                    pos: newPlayer.pos,
+                    matches: 0, goals: 0, assists: 0, attendance: 100
+                }]);
+                setNewPlayer({ name: '', number: '', pos: 'FW' });
+                alert('선수가 등록되었습니다!');
+            };
+
+            // Delete Player
+            const handleDeletePlayer = (id) => {
+                if (confirm('정말 이 선수를 삭제하시겠습니까?')) {
+                    setPlayers(players.filter(p => p.id !== id));
+                }
+            };
+
+            // Add Match
+            const handleAddMatch = (e) => {
+                e.preventDefault();
+                if (!newMatch.opponent || !newMatch.date) return;
+                setMatches([ { id: Date.now(), ...newMatch }, ...matches ]);
+                setNewMatch({ date: '', opponent: '', result: '', scorer: '', videoUrl: '', note: '' });
+                alert('경기 기록 및 영상이 등록되었습니다!');
+            };
+
+            // Add Notice
+            const handleAddNotice = (e) => {
+                e.preventDefault();
+                if (!newNotice.title) return;
+                setNotices([ { id: Date.now(), date: new Date().toISOString().split('T')[0], author: '운영진', ...newNotice }, ...notices ]);
+                setNewNotice({ title: '', content: '' });
+                alert('공지사항이 등록되었습니다!');
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
+                    {/* Header */}
+                    <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-50">
+                        <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+                            <div className="flex items-center space-x-3">
+                                <span className="text-3xl">⚽</span>
+                                <div>
+                                    <h1 className="text-xl font-bold tracking-tight text-emerald-400">FC MANAGER</h1>
+                                    <p className="text-xs text-slate-400">축구 클럽 통합 기록 & 영상 아카이브</p>
+                                </div>
+                            </div>
+                            <nav className="flex space-x-1 md:space-x-2">
+                                {[
+                                    { id: 'dashboard', label: '대시보드', icon: '🏠' },
+                                    { id: 'players', label: '선수단/스탯', icon: '👥' },
+                                    { id: 'matches', label: '경기&영상', icon: '🎥' },
+                                    { id: 'notices', label: '공지/팀게시판', icon: '📢' },
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.id}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-1 ${
+                                            activeTab === tab.id 
+                                                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30' 
+                                                : 'text-slate-300 hover:bg-slate-700'
+                                        }`}
+                                    >
+                                        <span>{tab.icon}</span>
+                                        <span className="hidden md:inline">{tab.label}</span>
+                                    </button>
+                                ))}
+                            </nav>
+                        </div>
+                    </header>
+
+                    {/* Main Content Area */}
+                    <main className="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6">
+                        {activeTab === 'dashboard' && (
+                            <div className="space-y-6">
+                                {/* Welcome Banner */}
+                                <div className="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-2xl p-6 shadow-xl border border-emerald-600/30 flex flex-col md:flex-row justify-between items-center">
+                                    <div className="space-y-2 mb-4 md:mb-0">
+                                        <span className="bg-emerald-500/20 text-emerald-300 text-xs px-3 py-1 rounded-full font-semibold border border-emerald-500/30">🔥 2026시즌 활약 중</span>
+                                        <h2 className="text-2xl md:text-3xl font-extrabold text-white">우리 클럽 통합 관리 플랫폼</h2>
+                                        <p className="text-emerald-200 text-sm">출석률, 득점왕, 어시스트 그리고 경기 영상까지 한곳에서 관리하세요.</p>
+                                    </div>
+                                    <div className="flex space-x-4">
+                                        <div className="bg-slate-900/60 backdrop-blur px-4 py-3 rounded-xl border border-slate-700 text-center">
+                                            <p className="text-xs text-slate-400">등록 선수</p>
+                                            <p className="text-xl font-bold text-emerald-400">{players.length}명</p>
+                                        </div>
+                                        <div className="bg-slate-900/60 backdrop-blur px-4 py-3 rounded-xl border border-slate-700 text-center">
+                                            <p className="text-xs text-slate-400">총 경기수</p>
+                                            <p className="text-xl font-bold text-teal-400">{matches.length}경기</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Top Rankings Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Top Scorers */}
+                                    <div className="bg-slate-800 rounded-2xl p-5 border border-slate-700 shadow-md">
+                                        <h3 className="text-lg font-bold text-emerald-400 mb-4 flex items-center justify-between">
+                                            <span>⚽ 득점 랭킹 Top 3</span>
+                                            <span className="text-xs text-slate-400 font-normal">Goals</span>
+                                        </h3>
+                                        <div className="space-y-3">
+                                            {[...players].sort((a,b) => b.goals - a.goals).slice(0, 3).map((p, idx) => (
+                                                <div key={p.id} className="flex items-center justify-between bg-slate-700/50 p-3 rounded-xl">
+                                                    <div className="flex items-center space-x-3">
+                                                        <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${idx === 0 ? 'bg-amber-500 text-slate-900' : idx === 1 ? 'bg-slate-300 text-slate-900' : 'bg-amber-700 text-white'}`}>{idx + 1}</span>
+                                                        <div>
+                                                            <p className="font-semibold text-slate-100">{p.name} <span className="text-xs text-slate-400">({p.pos})</span></p>
+                                                            <p className="text-xs text-slate-400">등번호 #{p.number}</p>
+                                                        </div>
+                                                    </div>
+                                                    <span className="text-lg font-extrabold text-emerald-400">{p.goals}골</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Top Assists */}
+                                    <div className="bg-slate-800 rounded-2xl p-5 border border-slate-700 shadow-md">
+                                        <h3 className="text-lg font-bold text-teal-400 mb-4 flex items-center justify-between">
+                                            <span>🎯 어시스트 랭킹 Top 3</span>
+                                            <span className="text-xs text-slate-400 font-normal">Assists</span>
+                                        </h3>
+                                        <div className="space-y-3">
+                                            {[...players].sort((a,b) => b.assists - a.assists).slice(0, 3).map((p, idx) => (
+                                                <div key={p.id} className="flex items-center justify-between bg-slate-700/50 p-3 rounded-xl">
+                                                    <div className="flex items-center space-x-3">
+                                                        <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${idx === 0 ? 'bg-amber-500 text-slate-900' : idx === 1 ? 'bg-slate-300 text-slate-900' : 'bg-amber-700 text-white'}`}>{idx + 1}</span>
+                                                        <div>
+                                                            <p className="font-semibold text-slate-100">{p.name} <span className="text-xs text-slate-400">({p.pos})</span></p>
+                                                            <p className="text-xs text-slate-400">등번호 #{p.number}</p>
+                                                        </div>
+                                                    </div>
+                                                    <span className="text-lg font-extrabold text-teal-400">{p.assists}도움</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Recent Matches */}
+                                <div className="bg-slate-800 rounded-2xl p-5 border border-slate-700 shadow-md">
+                                    <h3 className="text-lg font-bold text-white mb-4">🏆 최근 경기 결과 요약</h3>
+                                    <div className="space-y-3">
+                                        {matches.slice(0, 2).map((m) => (
+                                            <div key={m.id} className="bg-slate-700/40 p-4 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center">
+                                                <div>
+                                                    <div className="flex items-center space-x-2 mb-1">
+                                                        <span className="text-xs text-slate-400">{m.date}</span>
+                                                        <span className="bg-emerald-500/20 text-emerald-300 text-xs px-2 py-0.5 rounded font-bold">{m.result}</span>
+                                                    </div>
+                                                    <p className="font-bold text-lg text-white">vs {m.opponent}</p>
+                                                    <p className="text-xs text-slate-300">득점: {m.scorer}</p>
+                                                </div>
+                                                <div className="mt-3 md:mt-0">
+                                                    <button onClick={() => setActiveTab('matches')} className="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg font-medium transition">
+                                                        영상 및 상세 보기 →
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'players' && (
+                            <div className="space-y-6">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div>
+                                        <h2 className="text-2xl font-bold text-white">선수단 및 개인 스탯 관리</h2>
+                                        <p className="text-sm text-slate-400">출석률, 득점, 어시스트 기록표</p>
+                                    </div>
+                                </div>
+
+                                {/* Add Player Form */}
+                                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-md">
+                                    <h3 className="text-md font-bold text-emerald-400 mb-3">+ 새 선수 등록하기</h3>
+                                    <form onSubmit={handleAddPlayer} className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                        <input
+                                            type="text"
+                                            placeholder="선수 이름"
+                                            value={newPlayer.name}
+                                            onChange={(e) => setNewPlayer({...newPlayer, name: e.target.value})}
+                                            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            required
+                                        />
+                                        <input
+                                            type="number"
+                                            placeholder="등번호"
+                                            value={newPlayer.number}
+                                            onChange={(e) => setNewPlayer({...newPlayer, number: e.target.value})}
+                                            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            required
+                                        />
+                                        <select
+                                            value={newPlayer.pos}
+                                            onChange={(e) => setNewPlayer({...newPlayer, pos: e.target.value})}
+                                            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                        >
+                                            <option value="FW">FW (공격수)</option>
+                                            <option value="MF">MF (미드필더)</option>
+                                            <option value="DF">DF (수비수)</option>
+                                            <option value="GK">GK (골키퍼)</option>
+                                        </select>
+                                        <button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2 font-bold text-sm transition">
+                                            선수 추가
+                                        </button>
+                                    </form>
+                                </div>
+
+                                {/* Player Table */}
+                                <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-md">
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left border-collapse">
+                                            <thead>
+                                                <tr className="bg-slate-700/50 text-slate-300 text-xs uppercase tracking-wider">
+                                                    <th className="p-4">등번호</th>
+                                                    <th className="p-4">이름</th>
+                                                    <th className="p-4">포지션</th>
+                                                    <th className="p-4">출전</th>
+                                                    <th className="p-4">득점</th>
+                                                    <th className="p-4">어시스트</th>
+                                                    <th className="p-4">출석률</th>
+                                                    <th className="p-4 text-center">관리</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-700 text-sm">
+                                                {players.map((p) => (
+                                                    <tr key={p.id} className="hover:bg-slate-700/30 transition">
+                                                        <td className="p-4 font-bold text-emerald-400">#{p.number}</td>
+                                                        <td className="p-4 font-semibold text-white">{p.name}</td>
+                                                        <td className="p-4"><span className="bg-slate-700 text-slate-300 px-2 py-1 rounded text-xs">{p.pos}</span></td>
+                                                        <td className="p-4 text-slate-300">{p.matches}경기</td>
+                                                        <td className="p-4 font-bold text-emerald-400">{p.goals}</td>
+                                                        <td className="p-4 font-bold text-teal-400">{p.assists}</td>
+                                                        <td className="p-4">
+                                                            <div className="flex items-center space-x-2">
+                                                                <div className="w-20 bg-slate-700 h-2 rounded-full overflow-hidden">
+                                                                    <div className="bg-emerald-500 h-full" style={{ width: `${p.attendance}%` }}></div>
+                                                                </div>
+                                                                <span className="text-xs text-slate-300">{p.attendance}%</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="p-4 text-center">
+                                                            <button
+                                                                onClick={() => handleDeletePlayer(p.id)}
+                                                                className="bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white px-2.5 py-1 rounded-lg text-xs font-medium transition"
+                                                            >
+                                                                🗑️ 삭제
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'matches' && (
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-white">경기 기록 및 영상 아카이브</h2>
+                                    <p className="text-sm text-slate-400">경기별 하이라이트 영상 및 골 기록 확인</p>
+                                </div>
+
+                                {/* Add Match Form */}
+                                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-md">
+                                    <h3 className="text-md font-bold text-emerald-400 mb-3">+ 새 경기 결과 및 영상 등록</h3>
+                                    <form onSubmit={handleAddMatch} className="space-y-3">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                            <input
+                                                type="date"
+                                                value={newMatch.date}
+                                                onChange={(e) => setNewMatch({...newMatch, date: e.target.value})}
+                                                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                                required
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="상대 팀명 (예: FC 불꽃)"
+                                                value={newMatch.opponent}
+                                                onChange={(e) => setNewMatch({...newMatch, opponent: e.target.value})}
+                                                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                                required
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="경기 결과 (예: 3:1 승)"
+                                                value={newMatch.result}
+                                                onChange={(e) => setNewMatch({...newMatch, result: e.target.value})}
+                                                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                                required
+                                            />
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <input
+                                                type="text"
+                                                placeholder="득점자 및 어시스트 기록 (예: 김민수 2골, 이지훈 1도움)"
+                                                value={newMatch.scorer}
+                                                onChange={(e) => setNewMatch({...newMatch, scorer: e.target.value})}
+                                                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="유튜브 임베드 URL (예: https://www.youtube.com/embed/xxxx)"
+                                                value={newMatch.videoUrl}
+                                                onChange={(e) => setNewMatch({...newMatch, videoUrl: e.target.value})}
+                                                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            />
+                                        </div>
+                                        <textarea
+                                            placeholder="경기 코멘트 및 특이사항"
+                                            value={newMatch.note}
+                                            onChange={(e) => setNewMatch({...newMatch, note: e.target.value})}
+                                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            rows="2"
+                                        ></textarea>
+                                        <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 font-bold text-sm transition">
+                                            경기 기록 등록하기
+                                        </button>
+                                    </form>
+                                </div>
+
+                                {/* Match Cards with Video */}
+                                <div className="space-y-6">
+                                    {matches.map((m) => (
+                                        <div key={m.id} className="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-lg grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                            <div className="lg:col-span-1 space-y-3">
+                                                <div className="flex justify-between items-center">
+                                                    <span className="text-xs text-slate-400">{m.date}</span>
+                                                    <span className="bg-emerald-500/20 text-emerald-300 text-xs px-2.5 py-1 rounded-full font-bold">{m.result}</span>
+                                                </div>
+                                                <h3 className="text-xl font-extrabold text-white">vs {m.opponent}</h3>
+                                                <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-700/60 space-y-1">
+                                                    <p className="text-xs text-slate-400">득점 기록</p>
+                                                    <p className="text-sm font-semibold text-emerald-400">{m.scorer || '기록 없음'}</p>
+                                                </div>
+                                                <p className="text-sm text-slate-300 italic">{m.note}</p>
+                                            </div>
+                                            <div className="lg:col-span-2">
+                                                <div className="aspect-video bg-slate-900 rounded-xl overflow-hidden border border-slate-700">
+                                                    {m.videoUrl ? (
+                                                        <iframe src={m.videoUrl} className="w-full h-full" title="Match Video" allowFullScreen></iframe>
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-sm">
+                                                            등록된 경기 영상이 없습니다.
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'notices' && (
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-white">팀 공지사항 및 게시판</h2>
+                                    <p className="text-sm text-slate-400">클럽 멤버 전체 공지 및 일정 안내</p>
+                                </div>
+
+                                {/* Add Notice */}
+                                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-md">
+                                    <h3 className="text-md font-bold text-emerald-400 mb-3">+ 새 공지 작성</h3>
+                                    <form onSubmit={handleAddNotice} className="space-y-3">
+                                        <input
+                                            type="text"
+                                            placeholder="공지 제목"
+                                            value={newNotice.title}
+                                            onChange={(e) => setNewNotice({...newNotice, title: e.target.value})}
+                                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            required
+                                        />
+                                        <textarea
+                                            placeholder="공지 내용"
+                                            value={newNotice.content}
+                                            onChange={(e) => setNewNotice({...newNotice, content: e.target.value})}
+                                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                                            rows="3"
+                                            required
+                                        ></textarea>
+                                        <button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl px-6 py-2 font-bold text-sm transition">
+                                            공지 등록
+                                        </button>
+                                    </form>
+                                </div>
+
+                                {/* Notice List */}
+                                <div className="space-y-4">
+                                    {notices.map((n) => (
+                                        <div key={n.id} className="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-md space-y-2">
+                                            <div className="flex justify-between items-center">
+                                                <span className="bg-emerald-500/20 text-emerald-300 text-xs px-2.5 py-1 rounded-full font-bold">공지</span>
+                                                <span className="text-xs text-slate-400">{n.date} | 작성자: {n.author}</span>
+                                            </div>
+                                            <h3 className="text-lg font-bold text-white">{n.title}</h3>
+                                            <p className="text-sm text-slate-300 whitespace-pre-wrap">{n.content}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-slate-800 border-t border-slate-700 mt-12 py-6 text-center text-xs text-slate-400">
+                        <p>© 2026 FC MANAGER. All rights reserved. Designed for Netlify Deployment.</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
